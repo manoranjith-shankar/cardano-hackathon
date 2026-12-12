@@ -1,52 +1,83 @@
-# Devnet component (Yaci DevKit) — local devnet + integration smoke test
+# Devnet component (Yaci DevKit) — local devnet + CIP-113 & issuer e2e harness
 # Part of cardano-hackathon
 #
-# This component lives at devnet/, so the project root is one level up (../).
-#
-# Yaci DevKit is a dev/test kit, not deployable infrastructure: it runs a
-# private Cardano devnet (a local node + the Yaci Store indexer, which serves a
-# Blockfrost-compatible API at http://localhost:8080/api/v1/). Two entry points:
-#
-#   just test   SELF-CONTAINED: starts a throwaway devnet, runs the integration
-#               test against it, then tears it down — all in one command, no
-#               `just dev` needed first. If yaci-devkit isn't installed it skips
-#               and passes, so CI without it stays green.
-#   just dev    start a PERSISTENT devnet (for iterating with off-chain
-#               create/redeem) and write its connection details into ../.env
-#               (INDEXER_URL / INDEXER_PORT / YACI_ADMIN_URL). Off-chain
-#               components read those and connect automatically.
+# Windows + Ubuntu WSL route:
+#   On Windows, `just` runs via PowerShell and delegates Yaci DevKit lifecycle
+#   to Ubuntu WSL (`wsl -d Ubuntu`), while running Node/Vitest off-chain suites
+#   against localhost:8080 (Yaci Store) and localhost:10000 (Yaci Admin).
+#   On Linux/WSL/macOS, recipes run natively via `scripts/devnet-test.sh`.
+
+set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
+
+default:
+    @just --list
 
 build:
-    @echo "Nothing to build — Yaci DevKit is a runtime devnet."
-    @echo "Run 'just test' for an integration test or 'just dev' for a persistent devnet."
+    @node -e "console.log('Nothing to build — Yaci DevKit is a runtime devnet. Run test, test-cip113, test-issuer, or dev.')"
 
-# Spin up an ephemeral devnet, run the integration test, tear it down (always).
-# The lifecycle lives in a script so teardown is guaranteed even on failure;
-# the assertions live in integration.test.mjs (standalone, Node built-in fetch,
-# reads ../blueprint/plutus.json if present).
+# Self-contained ephemeral devnet smoke + off-chain integration suite.
+[unix]
 test:
-    @sh scripts/devnet-test.sh
+    @sh scripts/devnet-test.sh test
 
-# Start a PERSISTENT local devnet and publish its connection details to ../.env
-# so off-chain consumers can find it (use this when iterating on transactions,
-# not for `just test`). Long-running: Ctrl-C to stop.
-#
-# Uses the npm-distributed CLI (`npm install -g @bloxbean/yaci-devkit`). If you
-# use the Docker distribution instead, replace the last line with the devkit
-# directory's `./bin/devkit.sh start`. See ./README.md.
+[windows]
+test:
+    @node scripts/devnet-runner.mjs test
+
+# Targeted issuer toolkit e2e (expects ../off-chain/src/issuer.integration.test.ts).
+[unix]
+test-issuer:
+    @sh scripts/devnet-test.sh issuer
+
+[windows]
+test-issuer:
+    @node scripts/devnet-runner.mjs test-issuer
+
+[unix]
+test-servicing:
+    @sh scripts/devnet-test.sh servicing
+
+[windows]
+test-servicing:
+    @node scripts/devnet-runner.mjs test-servicing
+
+# Ephemeral devnet verification of the IOG ContractsLibrary v0.2.0 CIP-113 core deployment.
+[unix]
+test-cip113:
+    @sh scripts/devnet-test.sh cip113
+
+[windows]
+test-cip113:
+    @node scripts/devnet-runner.mjs test-cip113
+
+# Deploy the CIP-113 core onto an already-running Yaci devnet.
+deploy-cip113:
+    @node -e "const { existsSync } = require('node:fs'); const { spawnSync } = require('node:child_process'); const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'; const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'; const shell = process.platform === 'win32'; if (!existsSync('cip113/node_modules/@meshsdk/core')) { const r = spawnSync(npm, ['install', '--no-fund', '--no-audit', '--loglevel=error'], { cwd: 'cip113', stdio: 'inherit', shell }); if (r.status) process.exit(r.status); } const b = spawnSync(npx, ['tsx', 'bootstrap.ts'], { cwd: 'cip113', stdio: 'inherit', shell }); process.exit(b.status ?? 1);"
+
+# Report Windows/WSL Yaci availability and expected issuer e2e entry presence.
+status:
+    @node scripts/devnet-runner.mjs status
+
+# Start a PERSISTENT local devnet and publish connection details into ../.env.
+[unix]
 dev:
     node scripts/set-env.mjs
     @echo "Starting Yaci DevKit devnet (Ctrl-C to stop) ..."
-    yaci-devkit up --enable-yaci-store
+    @bash -c 'export PATH="$HOME/.local/bin:$HOME/.local/share/yaci-devkit/node_modules/.bin:$PATH"; yaci-devkit up --enable-yaci-store'
 
-# A devnet leaves nothing to build. `clean` stops a devnet if one is still
-# running and clears the connection details it published to ../.env. The npm
-# CLI has no `down` command: stop yaci-cli first (via the PID file the
-# `yaci-devkit` wrapper writes, only if that PID is still yaci-cli) so it
-# can't restart the node, then its components, which run from ~/.yaci-cli.
-# A no-op when nothing is running.
+[windows]
+dev:
+    @node scripts/devnet-runner.mjs dev
+
+# Stop any running Yaci devnet, clear ../.env connection details, and clean artifacts.
+[unix]
 clean:
     @pid_file="$HOME/.yaci-cli/yaci-cli.pid"; if [ -f "$pid_file" ]; then pid="$(cat "$pid_file")"; if ps -p "$pid" -o comm= 2>/dev/null | grep -q yaci-cli; then kill "$pid"; fi; rm -f "$pid_file"; fi
     @pkill -f "$HOME/.yaci-cli/" 2>/dev/null || true
     @node scripts/set-env.mjs --clear
+    @rm -rf .yaci-devnet.log .vitest-report.json .cip113-deployment.json cip113/node_modules
     @echo "Cleared the devnet connection details from ../.env."
+
+[windows]
+clean:
+    @node scripts/devnet-runner.mjs clean

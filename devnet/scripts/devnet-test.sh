@@ -1,48 +1,77 @@
-# Ephemeral Yaci devnet lifecycle for `just test`.
+# Ephemeral Yaci devnet lifecycle for `just test` (and `test-issuer` / `test-cip113`).
 #
-# Starts a throwaway devnet, waits until its Blockfrost-compatible API is
-# serving, runs the integration test against it, then ALWAYS tears it down —
-# the whole round-trip from a single `just test`, with no `just dev` first.
+# Starts a throwaway devnet, waits until its Blockfrost-compatible API,
+# protocol parameters (including PlutusV3 cost models), and faucet are serving,
+# runs the integration tests against it, then ALWAYS tears it down.
 #
-# Degrades gracefully when yaci-devkit is not installed, so CI without it (and
-# the per-tool build/test smoke gate) stays green: the integration test then
-# runs with no devnet and skips itself.
+# Degrades gracefully when yaci-devkit is not installed, so CI without it stays
+# green: the integration test then runs with no devnet and skips itself.
 #
 # Set CARDANO_INIT_REQUIRE_DEVNET=1 to turn every graceful skip into a hard
-# failure. The end-to-end CI smoke test uses this so a green run proves the
-# devnet actually came up and the seam ran — never a vacuous skip.
+# failure. Set CARDANO_INIT_REQUIRE_ISSUER_E2E=1 to require
+# ../off-chain/src/issuer.integration.test.ts in `issuer` mode.
 #
-# Invoked via `sh scripts/devnet-test.sh` (no exec bit; see the interface
-# contract). Yaci DevKit supports Linux x64 and macOS arm64 (not Windows).
+# Invoked via `sh scripts/devnet-test.sh [test|issuer|cip113]`.
 set -eu
 
+MODE="${1:-test}"
 API_URL="http://localhost:8080/api/v1/"
+ADMIN_URL="http://localhost:10000"
 LOG=".yaci-devnet.log"
-# Written by the npm `yaci-devkit` wrapper; a later `yaci-devkit` run kills the
-# PID it names.
-YACI_PIDFILE="$HOME/.yaci-cli/yaci-cli.pid"
+YACI_HOME_DIR="${YACI_HOME:-$HOME/.yaci-cli}"
+YACI_PIDFILE="$YACI_HOME_DIR/yaci-cli.pid"
+ISSUER_TEST_REL="src/issuer.integration.test.ts"
 
-if ! command -v yaci-devkit >/dev/null 2>&1; then
+# Enforce the 108-byte Unix domain socket path limit (`sun_path`) on cardano-node.
+SOCKET_PATH="$YACI_HOME_DIR/local-clusters/default/node/node.sock"
+if [ "${#SOCKET_PATH}" -gt 107 ]; then
+  echo "✗ YACI_HOME is too long for node.sock (${#SOCKET_PATH} > 107 bytes):"
+  echo "  $SOCKET_PATH"
+  echo "  Set YACI_HOME to a shorter directory and retry."
+  exit 1
+fi
+
+find_yaci_devkit() {
+  for dir in "$HOME/.local/bin" "$HOME/.local/share/yaci-devkit/node_modules/.bin"; do
+    if [ -x "$dir/yaci-devkit" ]; then
+      printf '%s\n' "$dir/yaci-devkit"
+      return 0
+    fi
+  done
+  if command -v yaci-devkit >/dev/null 2>&1; then
+    command -v yaci-devkit
+    return 0
+  fi
+  for candidate in /var/tmp/cardano-hackathon-local.*/node_modules/.bin/yaci-devkit; do
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+YACI_BIN="$(find_yaci_devkit || true)"
+
+if [ -z "$YACI_BIN" ]; then
   if [ -n "${CARDANO_INIT_REQUIRE_DEVNET:-}" ]; then
     echo "✗ yaci-devkit is not installed, but CARDANO_INIT_REQUIRE_DEVNET is set."
-    echo "  Install it: npm install -g @bloxbean/yaci-devkit"
+    echo "  Install user-space: npm install --prefix \"\$HOME/.local/share/yaci-devkit\" @bloxbean/yaci-devkit@0.12.0"
     exit 1
   fi
   echo "• yaci-devkit not installed — running the test without a devnet (it will skip)."
-  echo "  Install it for the full integration test:"
-  echo "  npm install -g @bloxbean/yaci-devkit"
+  echo "  Install user-space for full integration tests:"
+  echo "  npm install --prefix \"\$HOME/.local/share/yaci-devkit\" @bloxbean/yaci-devkit@0.12.0"
   exec node integration.test.mjs
 fi
 
 DEVNET_PID=""
 
-# Is any of these PIDs (or `-PGID` process groups) still alive?
 any_alive() {
   for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done
   return 1
 }
 
-# The process tree under a PID, as it is right now.
 process_tree() {
   ps -A -o pid= -o ppid= | awk -v root="$1" '
     { parent[$1] = $2 }
@@ -53,15 +82,6 @@ process_tree() {
     }'
 }
 
-# Stop the whole devnet. The npm CLI has no `down` command, and killing just
-# the `yaci-devkit` wrapper orphans the `yaci-cli` it spawned, which keeps
-# running (and restarts the node it supervises). The devnet normally runs in
-# its own process group (see below): the wrapper, yaci-cli and every component
-# (cardano-node, submit-api, ogmios, yaci-store). Signal the group, give it
-# 15s to shut down, then force it. Without a group of its own, fall back to
-# the process trees under the wrapper and under yaci-cli (found via its PID
-# file, as a Ctrl-C may already have killed the wrapper and orphaned it).
-# Upstream: https://github.com/bloxbean/yaci-devkit/issues/220
 stop_devnet() {
   [ -n "$DEVNET_PID" ] || return 0
   if kill -0 "-$DEVNET_PID" 2>/dev/null; then
@@ -69,10 +89,10 @@ stop_devnet() {
   else
     cli_pid=""
     if [ -f "$YACI_PIDFILE" ]; then
-      cli_pid="$(cat "$YACI_PIDFILE")"
+      cli_pid="$(cat "$YACI_PIDFILE" 2>/dev/null || true)"
       ps -p "$cli_pid" -o comm= 2>/dev/null | grep -q yaci-cli || cli_pid=""
     fi
-    # shellcheck disable=SC2046 # one PID per word
+    # shellcheck disable=SC2046
     set -- $(process_tree "$DEVNET_PID") ${cli_pid:+$(process_tree "$cli_pid")}
   fi
   [ "$#" -gt 0 ] || return 0
@@ -83,19 +103,16 @@ stop_devnet() {
     waited=$((waited + 1))
   done
   kill -KILL "$@" 2>/dev/null || true
-  # The wrapper removes its PID file only when yaci-cli exits cleanly. A stale
-  # one would make the next `yaci-devkit` run kill whatever process reuses
-  # that PID.
-  if [ -f "$YACI_PIDFILE" ] && ! kill -0 "$(cat "$YACI_PIDFILE")" 2>/dev/null; then
+  pkill -TERM -f "$YACI_HOME_DIR/" 2>/dev/null || true
+  pkill -KILL -f "$YACI_HOME_DIR/" 2>/dev/null || true
+  if [ -f "$YACI_PIDFILE" ] && ! kill -0 "$(cat "$YACI_PIDFILE" 2>/dev/null || echo 0)" 2>/dev/null; then
     rm -f "$YACI_PIDFILE"
   fi
 }
 
-# The exit status: the script's own, or the signal's 128+n (a trap's `$?` is
-# the interrupted command's, so Ctrl-C would otherwise exit 0).
 teardown() {
   status=${1:-$?}
-  trap - EXIT INT TERM # run once, even when a signal's exit re-fires EXIT
+  trap - EXIT INT TERM
   if [ "$status" -ne 0 ]; then
     echo "Recent devnet log:"
     tail -n 80 "$LOG" 2>/dev/null || true
@@ -108,31 +125,36 @@ trap teardown EXIT
 trap 'teardown 130' INT
 trap 'teardown 143' TERM
 
-echo "Starting ephemeral Yaci devnet (logs: $LOG) ..."
-# Start the devnet in its own process group (its PGID is its PID), so
-# stop_devnet can stop all of it at once. `setsid` does this on Linux; job
-# control does it elsewhere (macOS), but dash turns job control off when
-# there is no terminal, as in CI.
+echo "Starting ephemeral Yaci devnet ($YACI_BIN, logs: $LOG) ..."
+rm -f "$YACI_PIDFILE"
+YACI_ARGS=""
+if [ -n "${YACI_HOME:-}" ]; then
+  mkdir -p "$YACI_HOME_DIR"
+  YACI_ARGS="-Dyaci.cli.home=$YACI_HOME_DIR"
+fi
+
 if command -v setsid >/dev/null 2>&1; then
-  nohup setsid yaci-devkit up --enable-yaci-store >"$LOG" 2>&1 &
+  # shellcheck disable=SC2086
+  nohup setsid "$YACI_BIN" $YACI_ARGS up --enable-yaci-store >"$LOG" 2>&1 &
 else
-  set -m 2>/dev/null
-  nohup yaci-devkit up --enable-yaci-store >"$LOG" 2>&1 &
-  set +m
+  set -m 2>/dev/null || true
+  # shellcheck disable=SC2086
+  nohup "$YACI_BIN" $YACI_ARGS up --enable-yaci-store >"$LOG" 2>&1 &
+  set +m 2>/dev/null || true
 fi
 DEVNET_PID=$!
 
-echo "Waiting for the devnet node, indexer and faucet (up to 150s) ..."
+echo "Waiting for the devnet node, indexer, cost models, and faucet (up to 180s) ..."
 node -e "
 const url = '${API_URL}blocks/latest';
-const adminUrl = 'http://localhost:10000/local-cluster/api/admin/devnet/tip';
-const faucetUrl = 'http://localhost:10000/local-cluster/api/addresses/topup';
-// An enterprise address with an all-zero key hash. Nobody can spend from it,
-// so the probe's ADA never shows up in a test wallet.
+const paramsUrl = '${API_URL}epochs/latest/parameters';
+const adminUrl = '${ADMIN_URL}/local-cluster/api/admin/devnet/tip';
+const faucetUrl = '${ADMIN_URL}/local-cluster/api/addresses/topup';
 const probeAddress = 'addr_test1vqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqd9tg5t';
-const deadline = Date.now() + 150000;
+const deadline = Date.now() + 180000;
 let firstHeight;
 let chainReady = false;
+let paramsReady = false;
 let lastFaucet = 'no response';
 const probe = async () => {
   try {
@@ -148,16 +170,20 @@ const probe = async () => {
         if (Number.isInteger(tip?.blockNumber) && tip.blockNumber >= 0 &&
             Number.isInteger(block.height) && block.height >= 0) {
           firstHeight ??= tip.blockNumber;
-          // HTTP 200 (including a genesis/bootstrapped tip) is not readiness:
-          // wait for the live node to forge and the indexer to catch up.
           chainReady = tip.blockNumber > firstHeight && block.height >= firstHeight;
         }
       }
     }
-    // A moving chain doesn't mean the faucet can submit yet: on slow machines
-    // its first top-ups fail with HTTP 500. Wait for one to succeed (it returns
-    // once the transaction is in a block).
-    if (chainReady) {
+    if (chainReady && !paramsReady) {
+      const pRes = await fetch(paramsUrl, { signal: AbortSignal.timeout(5000) });
+      if (pRes.ok) {
+        const params = await pRes.json();
+        if (params?.cost_models_raw?.PlutusV3 || params?.cost_models?.PlutusV3) {
+          paramsReady = true;
+        }
+      }
+    }
+    if (chainReady && paramsReady) {
       const res = await fetch(faucetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -172,7 +198,7 @@ const probe = async () => {
   }
   if (Date.now() > deadline) {
     console.error(chainReady
-      ? 'timed out waiting for the devnet faucet (last response: ' + lastFaucet + ')'
+      ? 'timed out waiting for the devnet params/faucet (last response: ' + lastFaucet + ')'
       : 'timed out waiting for the devnet node and indexer');
     process.exit(1);
   }
@@ -181,16 +207,53 @@ const probe = async () => {
 probe();
 " || { echo "✗ Devnet did not become ready."; exit 1; }
 
-# Devnet is up. Point the test at it explicitly (overrides ../.env) and run the
-# standalone smoke test.
-INDEXER_URL="$API_URL" node integration.test.mjs
+INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" node integration.test.mjs
 
-# Run any off-chain or fullstack component's suite against this devnet too. Its
-# integration tests pick up INDEXER_URL and self-skip when no devnet is set.
+if [ "$MODE" = "cip113" ]; then
+  if [ ! -d cip113/node_modules/@meshsdk/core ]; then
+    npm --prefix cip113 install --no-fund --no-audit --loglevel=error
+  fi
+  INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" npx --prefix cip113 tsx cip113/bootstrap.ts
+  exit $?
+fi
+
+if [ "$MODE" = "issuer" ] || [ "$MODE" = "servicing" ]; then
+  if [ "$MODE" = "servicing" ]; then
+    ISSUER_TEST_REL="src/servicing.integration.test.ts"
+  fi
+  if [ ! -d cip113/node_modules/@meshsdk/core ]; then
+    npm --prefix cip113 install --no-fund --no-audit --loglevel=error
+  fi
+  EXTRA_MANIFEST="${CIP113_DEPLOYMENT_PATH:-$PWD/.cip113-deployment.json}"
+  INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" CIP113_DEPLOYMENT_PATH="$EXTRA_MANIFEST" \
+    npx --prefix cip113 tsx cip113/bootstrap.ts
+
+  if [ ! -f "../off-chain/$ISSUER_TEST_REL" ]; then
+    if [ -n "${CARDANO_INIT_REQUIRE_ISSUER_E2E:-}" ]; then
+      echo "✗ Expected issuer e2e entry missing: ../off-chain/$ISSUER_TEST_REL"
+      exit 1
+    fi
+    echo "• Expected issuer e2e entry not present yet ($ISSUER_TEST_REL) — devnet & core wiring ready."
+    exit 0
+  fi
+
+  echo "Running $ISSUER_TEST_REL against the live Yaci devnet ..."
+  INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" CIP113_DEPLOYMENT_PATH="$EXTRA_MANIFEST" \
+    npm --prefix ../off-chain run bundle-blueprint
+  (cd ../off-chain && INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" CIP113_DEPLOYMENT_PATH="$EXTRA_MANIFEST" \
+    npx vitest run "$ISSUER_TEST_REL" --reporter=verbose)
+  exit $?
+fi
+
 for component in off-chain protocol; do
   if [ -f "../$component/Justfile" ]; then
     echo "Running $component integration tests against the devnet ..."
-    INDEXER_URL="$API_URL" YACI_ADMIN_URL="http://localhost:10000" \
-      just -f "../$component/Justfile" test
+    if command -v just >/dev/null 2>&1; then
+      INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" \
+        just -f "../$component/Justfile" test
+    elif [ -f "../$component/package.json" ]; then
+      INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" \
+        npm --prefix "../$component" test
+    fi
   fi
 done

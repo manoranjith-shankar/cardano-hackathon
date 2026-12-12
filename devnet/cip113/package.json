@@ -1,0 +1,20 @@
+{
+  "name": "@cardano-hackathon/devnet-cip113",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IOG ContractsLibrary v0.2.0 CIP-113 core deployment and Yaci devnet harness",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bootstrap": "tsx bootstrap.ts"
+  },
+  "dependencies": {
+    "@meshsdk/core": "2.0.1",
+    "@meshsdk/core-cst": "2.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0"
+  }
+}

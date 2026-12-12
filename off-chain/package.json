@@ -1,7 +1,7 @@
 {
   "name": "cardano-hackathon-off-chain",
-  "version": "0.0.0",
-  "description": "Off-chain GiftCard bindings for cardano-hackathon — importable as a library",
+  "version": "0.1.0",
+  "description": "Cardano Issuer Toolkit transaction builders for MeshJS",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -22,22 +22,34 @@
   "scripts": {
     "bundle-blueprint": "node scripts/bundle-blueprint.mjs",
     "prebuild": "npm run bundle-blueprint",
-    "build": "tsc",
+    "build": "tsc && npm run build:ui",
+    "build:ui": "tsc --noEmit -p web/tsconfig.json && vite build web",
     "pretypecheck": "npm run bundle-blueprint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
     "prestart": "npm run bundle-blueprint",
     "start": "tsx src/cli.ts",
+    "preui": "npm run bundle-blueprint && npm run build:ui",
+    "ui": "tsx src/web.ts",
+    "wallet:preprod": "tsx scripts/preprod-wallet.ts",
     "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@contracts-library/meshjs": "0.2.0",
     "@meshsdk/core": "2.0.1",
-    "dotenv": "^16.4.0"
+    "@meshsdk/core-cst": "2.0.1",
+    "dotenv": "^16.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
+    "vite": "^8.4.2",
     "vitest": "^2.0.0"
-  }
+  },
+  "license": "Apache-2.0"
 }

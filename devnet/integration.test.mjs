@@ -13,13 +13,12 @@
 //   • Devnet reachable but serving wrong/blank data
 //        → FAIL (exit 1). That is a real, actionable problem.
 //   • Devnet reachable and healthy
-//        → assert protocol parameters look sane, report the bundled blueprint
-//          (if on-chain has been built), and PASS.
+//        → assert protocol parameters / cost models look sane, report the
+//          bundled blueprint (if on-chain has been built), and PASS.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// This file lives at test/; the project root is one level up.
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const envPath = resolve(projectRoot, ".env");
 const blueprintPath = resolve(projectRoot, "blueprint", "plutus.json");
@@ -48,15 +47,8 @@ function fail(msg) {
   process.exit(1);
 }
 
-// `just test` (scripts/devnet-test.sh) starts an ephemeral devnet and passes
-// INDEXER_URL via the environment; otherwise we read the shared ../.env (e.g. a
-// persistent devnet started with `just dev`). The environment wins.
 const fileEnv = readEnv(envPath);
 const indexerUrl = (process.env.INDEXER_URL ?? fileEnv.INDEXER_URL ?? "").trim();
-
-// When set, a devnet is mandatory: every graceful skip below becomes a hard
-// failure. The end-to-end CI smoke test sets this so a pass proves the seam
-// actually ran (see scripts/devnet-test.sh).
 const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
 
 if (!indexerUrl) {
@@ -64,19 +56,15 @@ if (!indexerUrl) {
     fail("No INDEXER_URL, but CARDANO_INIT_REQUIRE_DEVNET is set — a live devnet was required.");
   }
   skip("No INDEXER_URL in ../.env — no local devnet configured.");
-  console.log("  Start one with:  just dev   (writes INDEXER_URL into ../.env)");
+  console.log("  Start one with:  just -f devnet/Justfile dev   (writes INDEXER_URL into ../.env)");
   console.log("  Skipping the devnet integration test.");
   process.exit(0);
 }
 
-// The Blockfrost-compatible base URL is expected to end in a slash, e.g.
-// http://localhost:8080/api/v1/ . Tolerate a missing one.
 const base = indexerUrl.endsWith("/") ? indexerUrl : `${indexerUrl}/`;
 
 async function getJson(path) {
   const url = `${base}${path}`;
-  // Retry a few times: just after a devnet starts, the port can open a moment
-  // before the API serves data.
   let lastErr;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -88,12 +76,11 @@ async function getJson(path) {
       if (attempt < 3) await new Promise((r) => setTimeout(r, 3_000));
     }
   }
-  // Still unreachable: the URL is likely stale (devnet not running). Degrade.
   if (requireDevnet) {
     fail(`Devnet required (CARDANO_INIT_REQUIRE_DEVNET) but ${path} is unreachable (${lastErr?.code ?? lastErr?.name ?? "error"}).`);
   }
   skip(`Devnet path ${path} is not reachable (${lastErr?.code ?? lastErr?.name ?? "error"}).`);
-  console.log("  `just test` starts a devnet automatically; or run one with `just dev`.");
+  console.log("  `just test-integration` starts a devnet automatically; or run one with `just -f devnet/Justfile dev`.");
   console.log("  Skipping the devnet integration test.");
   process.exit(0);
 }
@@ -101,18 +88,34 @@ async function getJson(path) {
 async function main() {
   console.log("Testing Yaci devnet.");
 
-  // 1. Latest block — served from genesis onward (unlike epoch/parameters
-  //    endpoints, which 404 until the first epoch completes), so it's the
-  //    reliable liveness + correctness check on a fresh devnet. A well-formed
-  //    response proves the Yaci Store indexer is serving the chain.
+  // 1. Latest block — proves the Yaci Store indexer is serving the chain.
   const block = await getJson("blocks/latest");
   if (typeof block.hash !== "string" || typeof block.slot !== "number") {
     fail(`Latest block missing expected fields: ${JSON.stringify(block).slice(0, 200)}`);
   }
   pass(`Indexer serving the chain (latest block: hash=${block.hash}, height=${block.height}, slot=${block.slot}).`);
 
-  // 2. Blueprint — produced by the on-chain `just build`. Optional: a project
-  //    may not have built (or may not have) an on-chain component yet.
+  // 2. Protocol parameters & PlutusV3 cost models (needed for CIP-113 / PV11 scripts).
+  try {
+    const res = await fetch(`${base}epochs/latest/parameters`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) {
+      const params = await res.json();
+      const v3 = params?.cost_models_raw?.PlutusV3 ?? params?.cost_models?.PlutusV3;
+      if (v3) {
+        pass("Protocol parameters serve PlutusV3 cost models.");
+      } else {
+        skip("Protocol parameters available, but PlutusV3 cost models were not present.");
+      }
+    } else {
+      skip(`epochs/latest/parameters returned HTTP ${res.status} (epoch 0 may still be warming up).`);
+    }
+  } catch (err) {
+    skip(`Could not query epochs/latest/parameters (${err?.message ?? "error"}).`);
+  }
+
+  // 3. Blueprint — produced by the on-chain `just build`. Optional.
   if (existsSync(blueprintPath)) {
     let blueprint;
     try {
@@ -124,7 +127,8 @@ async function main() {
     if (validators.length === 0) {
       fail("../blueprint/plutus.json has no validators.");
     }
-    pass(`Blueprint loaded: ${validators.length} validator(s) ready to deploy against the devnet.`);
+    const titles = validators.map((v) => v.title).filter(Boolean).slice(0, 8);
+    pass(`Blueprint loaded: ${validators.length} validator(s) ready (${titles.join(", ")}).`);
   } else {
     skip("No ../blueprint/plutus.json yet — build the on-chain component to deploy against the devnet.");
   }

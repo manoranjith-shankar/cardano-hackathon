@@ -21,5 +21,10 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`architecture-decisions.md`](architecture-decisions.md): rationale and verification boundaries for the toolkit.
+- [`issuer-toolkit.md`](issuer-toolkit.md) — issuer toolkit architecture and transaction lifecycle.
+- [`parity-roadmap.md`](parity-roadmap.md) — contract behavior inventory, delivery order and revenue foundation.
+- [`usdcx-sto.md`](usdcx-sto.md) — USD-tiered offering lifecycle and creation workflow.
+- [`instrument-servicing.md`](instrument-servicing.md) — checkpoints, distributions, governance, vesting, redemption and maturity.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
   generated project. Replace it with your own protocol's spec.

@@ -1,0 +1,8 @@
+node_modules/
+cip113/node_modules/
+.yaci-devnet.log
+.vitest-report.json
+.cip113-deployment.json
+.tmp-*
+yaci-cli.history
+logs/*.log
