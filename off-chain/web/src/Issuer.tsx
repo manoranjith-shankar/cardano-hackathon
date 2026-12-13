@@ -226,7 +226,7 @@ function InstrumentView({
       </dl>
 
       <div className="issuer-subgrid">
-        <section className="lab-box">
+        <section className="issuer-box">
           <h4>Attached modules ({instrument.modules.length})</h4>
           {instrument.modules.length === 0 ? (
             <p>No modules reported.</p>
@@ -245,7 +245,7 @@ function InstrumentView({
           )}
         </section>
 
-        <section className="lab-box">
+        <section className="issuer-box">
           <h4>
             Eligible holders
             {instrument.eligibleCount !== undefined ? ` (${instrument.eligibleCount})` : ""}
@@ -764,12 +764,7 @@ export default function Issuer() {
     <>
       <header className="top">
         <div className="shell top-inner">
-          <span className="product">Cardano Hackathon</span>
-          <nav className="top-nav" aria-label="Main navigation">
-            <a href="/">Gift Card Playground</a>
-            <a href="/learn">Learn</a>
-            <a href="/issuer" aria-current="page">Issuer Toolkit</a>
-          </nav>
+          <a className="product" href="/">Cardano Issuer Toolkit</a>
           <span className={apiConnected ? "connection online" : "connection"} role="status">
             <span aria-hidden="true" />
             {networkLabel}
@@ -872,7 +867,7 @@ export default function Issuer() {
           </ul>
         </section>
 
-        <nav className="lesson-picker issuer-tabs" aria-label="Issuer toolkit operations">
+        <nav className="issuer-tabs" aria-label="Issuer toolkit operations">
           {OPERATIONS.map((op) => {
             const cap = capabilities[op];
             return (

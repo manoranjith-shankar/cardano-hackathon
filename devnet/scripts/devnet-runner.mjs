@@ -15,6 +15,7 @@ const projectRoot = resolve(devnetDir, "..");
 const offChainDir = resolve(projectRoot, "off-chain");
 const cip113Dir = resolve(devnetDir, "cip113");
 const issuerTestRel = "src/issuer.integration.test.ts";
+const servicingTestRel = "src/servicing.integration.test.ts";
 const issuerTestAbs = resolve(offChainDir, issuerTestRel);
 const logPath = resolve(devnetDir, ".yaci-devnet.log");
 const defaultManifestPath = resolve(devnetDir, ".cip113-deployment.json");
@@ -292,7 +293,7 @@ function runOffChainCommand(args, extraEnv = {}) {
   return runSync(args[0], args.slice(1), { cwd: offChainDir, env });
 }
 
-async function cmdTest() {
+async function cmdTestIssuer(...testPaths) {
   const exitCode = await withEphemeralWslDevnet(async () => {
     const env = {
       ...process.env,
@@ -306,65 +307,34 @@ async function cmdTest() {
     );
     if (smokeCode !== 0) return smokeCode;
 
-    console.log("Running off-chain integration tests against the devnet ...");
-    return runOffChainCommand([npmCmd(), "test"]);
-  });
-  process.exit(exitCode);
-}
+    const missing = [
+      resolve(projectRoot, "blueprint", "plutus.json"),
+      ...testPaths.map((path) => resolve(offChainDir, path)),
+    ].filter((path) => !existsSync(path));
+    if (missing.length > 0) {
+      console.log(`Issuer integration prerequisites missing: ${missing.join(", ")}. Run just build-on-chain to generate the blueprint.`);
+      return requireIssuerE2e || requireDevnet ? 1 : 0;
+    }
+    if (!existsSync(resolve(offChainDir, "node_modules", "vitest"))) {
+      const installCode = runOffChainCommand([npmCmd(), "ci", "--no-fund", "--no-audit"]);
+      if (installCode !== 0) return installCode;
+    }
 
-async function cmdTestIssuer(testPath = issuerTestRel) {
-  const exitCode = await withEphemeralWslDevnet(async () => {
-    const env = {
-      ...process.env,
-      INDEXER_URL: API_URL,
-      YACI_ADMIN_URL: ADMIN_URL,
+    ensureCip113Installed();
+    const extraEnv = {
+      CIP113_DEPLOYMENT_PATH: process.env.CIP113_DEPLOYMENT_PATH?.trim() || defaultManifestPath,
     };
-    const smokeCode = runSync(
-      process.execPath,
-      [resolve(devnetDir, "integration.test.mjs")],
-      { cwd: devnetDir, env },
-    );
-    if (smokeCode !== 0) return smokeCode;
+    const bootCode = runSync(npxCmd(), ["tsx", "bootstrap.ts"], {
+      cwd: cip113Dir,
+      env: { ...env, ...extraEnv },
+    });
+    if (bootCode !== 0) return bootCode;
 
-    const extraEnv = {};
-    {
-      ensureCip113Installed();
-      const manifestPath =
-        process.env.CIP113_DEPLOYMENT_PATH?.trim() || defaultManifestPath;
-      const bootCode = runSync(
-        npxCmd(),
-        ["tsx", "bootstrap.ts"],
-        {
-          cwd: cip113Dir,
-          env: {
-            ...env,
-            CIP113_DEPLOYMENT_PATH: manifestPath,
-          },
-        },
-      );
-      if (bootCode !== 0) return bootCode;
-      extraEnv.CIP113_DEPLOYMENT_PATH = manifestPath;
-    }
-
-    const testFile = resolve(offChainDir, testPath);
-    if (!existsSync(testFile)) {
-      if (requireIssuerE2e) {
-        console.error(
-          `✗ Expected issuer e2e entry missing: ${testFile} (CARDANO_INIT_REQUIRE_ISSUER_E2E=1).`,
-        );
-        return 1;
-      }
-      console.log(
-        `• Expected issuer e2e entry not present yet (${testPath}) — devnet & core wiring ready.`,
-      );
-      return 0;
-    }
-
-    console.log(`Running ${testPath} against the live Yaci devnet ...`);
+    console.log(`Running ${testPaths.join(", ")} against the live Yaci devnet ...`);
     const preTestCode = runOffChainCommand([npmCmd(), "run", "bundle-blueprint"], extraEnv);
     if (preTestCode !== 0) return preTestCode;
     return runOffChainCommand(
-      [npxCmd(), "vitest", "run", testPath, "--reporter=verbose"],
+      [npxCmd(), "vitest", "run", ...testPaths, "--no-file-parallelism", "--reporter=verbose"],
       extraEnv,
     );
   });
@@ -479,13 +449,13 @@ function cmdStatus() {
 const command = process.argv[2] ?? "test";
 switch (command) {
   case "test":
-    await cmdTest();
+    await cmdTestIssuer(issuerTestRel, servicingTestRel);
     break;
   case "test-issuer":
-    await cmdTestIssuer();
+    await cmdTestIssuer(issuerTestRel);
     break;
   case "test-servicing":
-    await cmdTestIssuer("src/servicing.integration.test.ts");
+    await cmdTestIssuer(servicingTestRel);
     break;
   case "test-cip113":
     await cmdTestCip113();

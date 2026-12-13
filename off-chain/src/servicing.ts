@@ -6,7 +6,7 @@ import {
   applyScript, authorizationParts, nftNameFromRef, outputRefToData, scriptAddressOf, scriptHashOf,
   type CoreDeployment,
 } from "@contracts-library/meshjs";
-import { bundledBlueprint, findValidator, type Blueprint } from "./contract.js";
+import { bundledBlueprint, findValidator, type Blueprint } from "./blueprint.js";
 import { issuerHoldingAddress, verifyIssuerRegistration, type IssuerPolicy } from "./issuer.js";
 
 export const checkpointMarker = "636865636b706f696e74";

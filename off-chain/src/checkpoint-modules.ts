@@ -1,6 +1,6 @@
 import { mConStr0, mConStr1, referenceInput, resolveDataHash, validity, type Data, type PartEntry, type UTxO } from "@meshsdk/core";
 import { addressToData, outputRefToData } from "@contracts-library/meshjs";
-import { bundledBlueprint } from "./contract.js";
+import { bundledBlueprint } from "./blueprint.js";
 import {
   boolData, checkKey, checkSeed, checkWindow, checkpointData, ctor, datumFields, holderLimit,
   initModuleParts, keyParts, readBool, serviceModule, servicePayout, snapshotWeight, unitAsset, updateModuleParts,

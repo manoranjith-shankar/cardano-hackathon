@@ -97,59 +97,15 @@ button:disabled { opacity: .45; cursor: default; }
 .copy:not(:disabled):hover { background: #263843; }
 footer { padding-block: 1.25rem 2.5rem; font-size: .875rem; }
 
-.lesson-picker { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: 1rem; }
-.lesson-picker button { border-color: var(--line); color: inherit; background: var(--panel); }
-.lesson-picker button:not([aria-pressed="true"]):hover { background: #263843; }
-.lesson-picker button[aria-pressed="true"] { background: var(--accent); color: #102c24; }
-.lesson-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .65rem;
-  margin: 1.4rem 0 1.2rem;
-}
-.lesson-controls span, .lesson-state { color: var(--muted); font-size: .875rem; }
-.evm-bridge strong { color: #eef5fa; }
-.lab-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: .85rem; align-items: start; }
-.lab-column { display: grid; gap: .85rem; min-width: 0; }
-.lab-box { border: 1px solid var(--line); border-radius: .7rem; background: #111e28; padding: 1rem; min-width: 0; }
-.lab-log { max-height: 24rem; overflow: auto; overscroll-behavior: contain; padding: 0 .4rem 0 0; margin: 0; list-style: none; }
-.lab-log li { padding-top: .85rem; }
-.lab-log li + li { margin-top: .85rem; border-top: 1px solid var(--line); }
-.lab-terms { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
-.lab-terms button { min-height: 2.2rem; padding: .25rem .55rem; border-color: var(--line); background: #0f1a23; color: #dce9f0; font-size: .875rem; }
-.lab-terms button[aria-pressed="true"], .lab-terms button:hover { background: var(--accent); color: #102c24; }
-#glossary label { display: block; margin-top: .7rem; }
-#glossary select { display: block; width: 100%; padding: .55rem .7rem; margin: .35rem 0 .7rem; border-radius: .5rem; border: 1px solid var(--line); background: #0f1a23; color: inherit; font: inherit; }
-#glossary p strong { color: #eef5fa; }
-#glossary select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.lesson-heading { display: flex; gap: .5rem 1rem; align-items: baseline; flex-wrap: wrap; }
-.lesson h3 { margin: 0; font-size: 1rem; }
-.lesson-rejected { color: var(--error); font-size: .875rem; }
-.lesson-ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; margin-top: 1.25rem; }
-.lesson-outputs ul { list-style: none; display: grid; gap: .5rem; margin: .6rem 0 0; padding: 0; }
-.lesson-outputs li { padding: .75rem; border: 1px solid var(--line); border-radius: .55rem; background: #0f1a23; }
-.output-owner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .7rem; }
-.output-owner span { white-space: nowrap; }
-.lesson-outputs code, .output-detail { color: var(--muted); font-size: .9rem; }
-.output-detail { margin-top: .25rem; }
-.lesson-effects { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 1rem 0 0; }
-.lesson-effects div { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
-.lesson-effects dt { color: var(--muted); }
-.lesson-effects dd { margin: 0; }
-.lesson p.lesson-check { margin-top: 1.15rem; }
-.lesson-check strong { display: block; color: #eef5fa; margin-bottom: .25rem; }
-.lesson-answer { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.lesson-answer summary { cursor: pointer; font-weight: 650; }
-.lesson-answer details { margin-top: .55rem; }
-.lesson-answer details summary { font-weight: 400; color: var(--accent); }
-.lesson-live a { display: inline-block; margin-top: .8rem; }
+.issuer-tabs { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: 1rem; }
+.issuer-tabs button { border-color: var(--line); color: inherit; background: var(--panel); }
+.issuer-tabs button:not([aria-pressed="true"]):hover { background: #263843; }
+.issuer-tabs button[aria-pressed="true"] { background: var(--accent); color: #102c24; }
+.issuer-box { border: 1px solid var(--line); border-radius: .7rem; background: #111e28; padding: 1rem; min-width: 0; }
 
 @media (max-width: 42rem) {
   .actions { grid-template-columns: 1fr; }
   .receipt { align-items: flex-start; flex-direction: column; }
-  .lab-workspace { grid-template-columns: 1fr; }
 }
 
 .issuer-capabilities { margin-bottom: 1rem; }

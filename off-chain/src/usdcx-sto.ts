@@ -7,7 +7,7 @@ import {
   addressToData, authorizationParts, credentialToData, outputRefToData, registerWithdrawalScript,
   scriptAddressOf, scriptHashOf, applyScript, type CoreDeployment, type Credential,
 } from "@contracts-library/meshjs";
-import { bundledBlueprint, findValidator, type Blueprint } from "./contract.js";
+import { bundledBlueprint, findValidator, type Blueprint } from "./blueprint.js";
 import { issuerHoldingAddress, issuerTransferAction, issuerTransferParts, verifyIssuerRegistration, type IssuerPolicy } from "./issuer.js";
 
 export const USDCX_ASSET_NAME = "5553444378";

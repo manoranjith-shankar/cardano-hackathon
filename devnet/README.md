@@ -23,9 +23,10 @@ on Windows. On Windows hosts with Ubuntu WSL (`wsl -d Ubuntu`):
 
 | Command | What it does |
 |---|---|
-| `just -f devnet/Justfile test` | Ephemeral devnet + [`integration.test.mjs`](integration.test.mjs) + `off-chain` test suite. |
+| `just -f devnet/Justfile test` | Ephemeral devnet, [chain smoke test](integration.test.mjs), CIP-113 deployment, and both lifecycle suites. |
 | `just -f devnet/Justfile test-cip113` | Ephemeral devnet verification of the real IOG ContractsLibrary v0.2.0 CIP-113 core deployment. |
-| `just -f devnet/Justfile test-issuer` | Ephemeral devnet, CIP-113 core deployment and the issuer SDK lifecycle suite. |
+| `just -f devnet/Justfile test-issuer` | Ephemeral devnet, CIP-113 core deployment and the issuer SDK lifecycle suite, including the USDCx offering. |
+| `just -f devnet/Justfile test-servicing` | Ephemeral devnet, CIP-113 core deployment, and the instrument servicing lifecycle suite. |
 | `just -f devnet/Justfile deploy-cip113` | Deploy the CIP-113 core onto an already-running devnet and write `.cip113-deployment.json`. |
 | `just -f devnet/Justfile dev` | Start a persistent devnet and publish `INDEXER_URL`, `INDEXER_PORT`, `YACI_ADMIN_URL` to `../.env`. |
 | `just -f devnet/Justfile clean` | Stop Yaci processes, clear connection details from `../.env`, and remove transient artifacts. |
@@ -52,7 +53,7 @@ end-to-end verification against live Yaci + CIP-113 core:
 4. **Permitted transfer** — eligible holder-authorized transfer satisfying `transfer_rule` and `programmable_logic_global`.
 5. **Atomic settlement** — single transaction swapping programmable asset to an eligible buyer against ADA payment to the seller with both parties' signatures.
 
-Run `just build-on-chain` before `test-issuer`. The runner starts the chain,
+Run `just build-on-chain` before invoking a devnet lifecycle test directly, or use `just test` from the repository root. The runner starts the chain,
 deploys the core and passes its public manifest to the test through
 `CIP113_DEPLOYMENT_PATH`. Set `CARDANO_INIT_REQUIRE_DEVNET=1` to make missing
-Yaci tooling fail a test run.
+Yaci tooling or the issuer blueprint fail a test run.

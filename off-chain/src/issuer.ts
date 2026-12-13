@@ -40,7 +40,7 @@ import {
   type RegistryNode,
   type ScriptAuthorizer,
 } from "@contracts-library/meshjs";
-import { bundledBlueprint, findValidator, type Blueprint } from "./contract.js";
+import { bundledBlueprint, findValidator, type Blueprint } from "./blueprint.js";
 
 const unavailable = { kind: "key", hash: "" } as const;
 const minAda = "2000000";

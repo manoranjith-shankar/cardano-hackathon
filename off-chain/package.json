@@ -26,11 +26,8 @@
     "build:ui": "tsc --noEmit -p web/tsconfig.json && vite build web",
     "pretypecheck": "npm run bundle-blueprint",
     "typecheck": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
-    "prestart": "npm run bundle-blueprint",
-    "start": "tsx src/cli.ts",
     "preui": "npm run bundle-blueprint && npm run build:ui",
     "ui": "tsx src/web.ts",
-    "wallet:preprod": "tsx scripts/preprod-wallet.ts",
     "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests"
   },

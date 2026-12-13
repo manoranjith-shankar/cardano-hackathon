@@ -1,4 +1,4 @@
-# Ephemeral Yaci devnet lifecycle for `just test` (and `test-issuer` / `test-cip113`).
+# Ephemeral Yaci devnet lifecycle for `just test` and targeted integration tests.
 #
 # Starts a throwaway devnet, waits until its Blockfrost-compatible API,
 # protocol parameters (including PlutusV3 cost models), and faucet are serving,
@@ -8,10 +8,10 @@
 # green: the integration test then runs with no devnet and skips itself.
 #
 # Set CARDANO_INIT_REQUIRE_DEVNET=1 to turn every graceful skip into a hard
-# failure. Set CARDANO_INIT_REQUIRE_ISSUER_E2E=1 to require
-# ../off-chain/src/issuer.integration.test.ts in `issuer` mode.
+# failure. Set CARDANO_INIT_REQUIRE_ISSUER_E2E=1 to require the issuer test
+# sources and shared blueprint when Yaci is available.
 #
-# Invoked via `sh scripts/devnet-test.sh [test|issuer|cip113]`.
+# Invoked via `sh scripts/devnet-test.sh [test|issuer|servicing|cip113]`.
 set -eu
 
 MODE="${1:-test}"
@@ -21,6 +21,7 @@ LOG=".yaci-devnet.log"
 YACI_HOME_DIR="${YACI_HOME:-$HOME/.yaci-cli}"
 YACI_PIDFILE="$YACI_HOME_DIR/yaci-cli.pid"
 ISSUER_TEST_REL="src/issuer.integration.test.ts"
+SERVICING_TEST_REL="src/servicing.integration.test.ts"
 
 # Enforce the 108-byte Unix domain socket path limit (`sun_path`) on cardano-node.
 SOCKET_PATH="$YACI_HOME_DIR/local-clusters/default/node/node.sock"
@@ -217,43 +218,34 @@ if [ "$MODE" = "cip113" ]; then
   exit $?
 fi
 
-if [ "$MODE" = "issuer" ] || [ "$MODE" = "servicing" ]; then
-  if [ "$MODE" = "servicing" ]; then
-    ISSUER_TEST_REL="src/servicing.integration.test.ts"
-  fi
-  if [ ! -d cip113/node_modules/@meshsdk/core ]; then
-    npm --prefix cip113 install --no-fund --no-audit --loglevel=error
-  fi
-  EXTRA_MANIFEST="${CIP113_DEPLOYMENT_PATH:-$PWD/.cip113-deployment.json}"
-  INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" CIP113_DEPLOYMENT_PATH="$EXTRA_MANIFEST" \
-    npx --prefix cip113 tsx cip113/bootstrap.ts
+case "$MODE" in
+  test) set -- "$ISSUER_TEST_REL" "$SERVICING_TEST_REL" ;;
+  issuer) set -- "$ISSUER_TEST_REL" ;;
+  servicing) set -- "$SERVICING_TEST_REL" ;;
+  *) echo "Unknown devnet test mode: $MODE"; exit 1 ;;
+esac
 
-  if [ ! -f "../off-chain/$ISSUER_TEST_REL" ]; then
-    if [ -n "${CARDANO_INIT_REQUIRE_ISSUER_E2E:-}" ]; then
-      echo "✗ Expected issuer e2e entry missing: ../off-chain/$ISSUER_TEST_REL"
-      exit 1
-    fi
-    echo "• Expected issuer e2e entry not present yet ($ISSUER_TEST_REL) — devnet & core wiring ready."
-    exit 0
-  fi
-
-  echo "Running $ISSUER_TEST_REL against the live Yaci devnet ..."
-  INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" CIP113_DEPLOYMENT_PATH="$EXTRA_MANIFEST" \
-    npm --prefix ../off-chain run bundle-blueprint
-  (cd ../off-chain && INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" CIP113_DEPLOYMENT_PATH="$EXTRA_MANIFEST" \
-    npx vitest run "$ISSUER_TEST_REL" --reporter=verbose)
-  exit $?
+if [ ! -f ../blueprint/plutus.json ]; then
+  echo "Issuer integration blueprint missing. Run just build-on-chain."
+  if [ -n "${CARDANO_INIT_REQUIRE_ISSUER_E2E:-}${CARDANO_INIT_REQUIRE_DEVNET:-}" ]; then exit 1; fi
+  exit 0
+fi
+for test_path in "$@"; do
+  if [ -f "../off-chain/$test_path" ]; then continue; fi
+  echo "Issuer integration source missing: ../off-chain/$test_path"
+  if [ -n "${CARDANO_INIT_REQUIRE_ISSUER_E2E:-}${CARDANO_INIT_REQUIRE_DEVNET:-}" ]; then exit 1; fi
+  exit 0
+done
+if [ ! -d ../off-chain/node_modules/vitest ]; then
+  npm --prefix ../off-chain ci --no-fund --no-audit
+fi
+if [ ! -d cip113/node_modules/@meshsdk/core ]; then
+  npm --prefix cip113 install --no-fund --no-audit --loglevel=error
 fi
 
-for component in off-chain protocol; do
-  if [ -f "../$component/Justfile" ]; then
-    echo "Running $component integration tests against the devnet ..."
-    if command -v just >/dev/null 2>&1; then
-      INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" \
-        just -f "../$component/Justfile" test
-    elif [ -f "../$component/package.json" ]; then
-      INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL" \
-        npm --prefix "../$component" test
-    fi
-  fi
-done
+export INDEXER_URL="$API_URL" YACI_ADMIN_URL="$ADMIN_URL"
+export CIP113_DEPLOYMENT_PATH="${CIP113_DEPLOYMENT_PATH:-$PWD/.cip113-deployment.json}"
+npx --prefix cip113 tsx cip113/bootstrap.ts
+echo "Running $* against the live Yaci devnet ..."
+npm --prefix ../off-chain run bundle-blueprint
+(cd ../off-chain && npx vitest run "$@" --no-file-parallelism --reporter=verbose)

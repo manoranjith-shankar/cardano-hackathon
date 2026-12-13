@@ -3,7 +3,7 @@ import {
   addressToData, authorizationParts, credentialToData, issuanceLogicRedeemer, issuanceMintRedeemer, outputRefToData,
   registerWithdrawalScript, scriptAddressOf, scriptHashOf, type Credential,
 } from "@contracts-library/meshjs";
-import { bundledBlueprint } from "./contract.js";
+import { bundledBlueprint } from "./blueprint.js";
 import { issuerHoldingAddress, issuerTransferAction, issuerTransferSpendParts, verifyIssuerRegistration } from "./issuer.js";
 import {
   amountOf, assertModuleOutput, bindingData, boolData, checkKey, checkSeed, checkWindow, ctor, datumFields, initModuleParts, keyParts,
