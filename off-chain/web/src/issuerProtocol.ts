@@ -14,8 +14,11 @@ export type IssuerOperationId =
   | "create_issuer"
   | "inspect_instrument"
   | "issue_tokens"
+  | "mint_test_usdcx"
   | "update_eligibility"
-  | "transfer_settle";
+  | "transfer_settle"
+  | "offering"
+  | "servicing";
 
 export type SigningMode = "eternl" | "server";
 export type EligibilityStage = "propose" | "apply";
@@ -69,6 +72,7 @@ export interface InstrumentDescriptor {
   policyId: string;
   assetName: string;
   ticker?: string;
+  initialSupply?: string;
   factoryVersion?: string;
   settingsNft?: string;
   settingsAddress?: string;
@@ -82,6 +86,11 @@ export interface InstrumentDescriptor {
   eligibleCount?: number;
   eligibleHolders?: string[];
   pendingProposals?: PendingSettingsProposal[];
+}
+
+export interface OwnedInstrument extends InstrumentDescriptor {
+  heldQuantity: string;
+  isIssuer: boolean;
 }
 
 export interface IssuerConfigResponse {
@@ -113,13 +122,17 @@ export interface IssuerWalletContext {
 }
 
 export interface CreateIssuerParams {
+  creationId?: string;
   assetName: string;
   ticker?: string;
   initialSupply: string;
   factoryVersion?: string;
+  issuanceFee?: { address: string; lovelace: string };
+  repayment?: { dueAt: string; paymentUnit: string; unitPrincipal: string };
   modules: {
     eligibilityRequired: boolean;
     transferStartTime?: string;
+    applyDelaySeconds?: string;
   };
   roles?: {
     issuanceAddress?: string;
@@ -195,6 +208,12 @@ export type IssuerBuildRequest =
       signingMode: SigningMode;
       wallet?: IssuerWalletContext;
       params: TransferSettleParams;
+    }
+  | {
+      operation: "offering" | "servicing" | "mint_test_usdcx";
+      signingMode: SigningMode;
+      wallet?: IssuerWalletContext;
+      params: Record<string, unknown>;
     };
 
 export interface IssuerBuildSummary {
@@ -227,14 +246,22 @@ export interface IssuerSubmitResponse {
   missingSigners?: string[];
   message?: string;
   instrument?: InstrumentDescriptor;
+  creation?: {
+    id: string;
+    next: "register_rules" | "register_instrument" | "finish_registration";
+    txHash: string;
+  };
 }
 
 export const OPERATION_LABELS: Record<IssuerOperationId, string> = {
-  create_issuer: "Create issuer",
-  inspect_instrument: "Inspect instrument",
-  issue_tokens: "Issue tokens",
-  update_eligibility: "Eligibility updates",
-  transfer_settle: "Transfer & settle",
+  create_issuer: "Create instrument",
+  inspect_instrument: "Find instrument",
+  issue_tokens: "Mint initial supply",
+  mint_test_usdcx: "Mint USDCx",
+  update_eligibility: "Holder eligibility",
+  transfer_settle: "Transfer assets",
+  offering: "Offerings",
+  servicing: "Instrument servicing",
 };
 
 const DEFAULT_PLANNED_REASON = "Planned — endpoint capability not yet enabled by /api/issuer/config.";
@@ -244,8 +271,11 @@ export function normalizeCapabilities(raw?: IssuerConfigResponse["capabilities"]
     "create_issuer",
     "inspect_instrument",
     "issue_tokens",
+    "mint_test_usdcx",
     "update_eligibility",
     "transfer_settle",
+    "offering",
+    "servicing",
   ];
   const out = {} as IssuerCapabilities;
   for (const id of ids) {

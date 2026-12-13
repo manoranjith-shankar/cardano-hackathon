@@ -6,7 +6,7 @@ type CardanoWindow = Window & {
 
 export async function checkTestnet(wallet: Cip30WalletApi) {
   const networkId = await wallet.getNetworkId();
-  if (networkId !== 0) throw new Error("Switch Eternl to Cardano Preprod and reconnect.");
+  if (networkId !== 0) throw new Error("Eternl is on mainnet. Switch to a testnet and reconnect.");
   return networkId;
 }
 

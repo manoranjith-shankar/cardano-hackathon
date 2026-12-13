@@ -1,4 +1,5 @@
-# Protocol specification
+# Cardano RWA builders toolkit MVP v0.01 specifications
+
 
 This folder holds the **specification** of cardano-hackathon: what the protocol
 does and why it is safe, written as plain text (Markdown) for people to read.

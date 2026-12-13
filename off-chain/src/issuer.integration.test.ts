@@ -64,12 +64,6 @@ test.runIf(Boolean(manifestPath))("two independent issuers enforce eligibility a
     const instrument = prepareIssuerInstrument(deployment, terms);
     const { policy, settings } = instrument;
     const datum = { current: config, next: null, nextApply: null };
-    const settingsOutputs = await submit(issuer, launchParts({
-      script: settings, seedUtxo: settingsSeed, applyAuth: auth, datum, minUtxoLovelace: 3_000_000n,
-    }), await funding());
-    const state = settingsOutputs.find(utxo => quantity(utxo, instrument.settingsNft) === "1")!;
-    expect(state.output.address).toBe(instrument.settingsAddress);
-
     await submit(issuer, [policy.issuance, policy.transfer].flatMap(registerWithdrawalScript), await funding());
 
     const registry = await provider.fetchAddressUTxOs(registryAddress);
@@ -78,7 +72,14 @@ test.runIf(Boolean(manifestPath))("two independent issuers enforce eligibility a
       return node.key < policy.policyId && policy.policyId < node.next;
     });
     expect(covering).toBeDefined();
-    const registration = await submit(issuer, registerIssuerParts({ deployment, policy, covering: covering!, issuer: auth }), await funding());
+    const registration = await submit(issuer, [
+      ...launchParts({
+        script: settings, seedUtxo: settingsSeed, applyAuth: auth, datum, minUtxoLovelace: 3_000_000n,
+      }),
+      ...registerIssuerParts({ deployment, policy, covering: covering!, issuer: auth }),
+    ], await funding());
+    const state = registration.find(utxo => quantity(utxo, instrument.settingsNft) === "1")!;
+    expect(state.output.address).toBe(instrument.settingsAddress);
     const node = registration.find(utxo => quantity(utxo, deployment.core.registryNodeCs + policy.policyId) === "1")!;
     expect(verifyIssuerRegistration(deployment, policy, node).globalStateCs).toBe(policy.settingsPolicy);
     expect(registration.some(utxo => utxo.output.address === treasury.address)).toBe(false);

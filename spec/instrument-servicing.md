@@ -14,6 +14,8 @@ The servicing SDK extends the issuer flow with checkpoints, funded distributions
 
 ## Checkpoint trust and authority
 
+The Preprod workspace resolves the supplied block hash through its Preprod provider and uses the confirmed block timestamp as the record time. It requires issuer-attested holder balances and rejects duplicate holder credentials. The same attestation can support funded distributions and weighted votes.
+
 The publisher is approved by the existing instrument’s Settings validator. Each immutable record identifies the instrument, publisher and signed block reference. `checkpointHoldings` aggregates supplied CIP-113 outputs by key stake credential, rejects duplicate UTxOs, and supports exclusions. The indexer or archival process supplies a complete historical UTxO set for the selected block. The on-chain mint validates the publisher, time, unique sorted holders and positive weights. Completeness and correspondence with past ledger state are the publisher’s responsibility. The current bounded record supports 64 key holders. Script-controlled inventory is outside the key-holder aggregation.
 
 For scheduled record dates, an operator obtains the historical block and publishes with a validity interval at or after the record date. The SDK accepts past record times so publication can follow confirmation. It leaves scheduling and historical indexer selection to the operator.
@@ -22,7 +24,7 @@ For scheduled record dates, an operator obtains the historical block and publish
 
 - Distributions and votes bind to a specific checkpoint NFT. Ownership changes after its record date leave its weights intact.
 - Distribution shares round down in the native payment unit. Receipt datums identify the input state and payout type, so one output cannot cover two claims from distinct states. Withholding floors independently in the same unit.
-- ADA distributions separate the state output deposit from the remaining distributable ADA. The state retains its deposit through claims and reclaim. Each nonzero ADA payout must cover the ledger minimum for its receipt output.
+- Distributions reserve ADA for the state output separately from their distributable value. ADA distributions retain their state deposit through claims and reclaim; native-asset distributions also include an ADA state deposit. Each nonzero ADA payout must cover the ledger minimum for its receipt output.
 - Withdrawal approvals for vesting require the grant state to be spent. Release uses the lower validity bound to avoid early unlocks. Revocation uses the upper validity bound so an issuer cannot use a backdated lower bound to reduce vested entitlements.
 - Redemption is an opt-in issuer profile. Existing registered issuance credentials and their script hashes remain in place. Paid maturity terms are immutable, and their funded reserve caps cash withdrawals to the principal of units actually burned. Transfer and ownership checks still run for CIP-113 holdings in the burn transaction.
 - Before issuance, the issuer can recover the funded reserve by consuming the unused issuance seed and burning the reserve NFT in the same transaction. Cancelling makes that instrument impossible to issue.

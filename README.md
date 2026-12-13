@@ -1,8 +1,21 @@
-# Cardano Issuer Toolkit
+# Cardano RWA builders toolkit MVP v0.01
 
-An open-source toolkit for issuing programmable assets on Cardano. Issuers deploy their own instrument and select its rules. Independent applications can build transfers and delivery-versus-payment transactions using the same MeshJS SDK.
+An open-source workspace and SDK for building real-world asset (RWA) products on Cardano. Register an instrument, decide who can hold it, sell its units, and carry out the obligations that follow a sale.
 
-## Issuer toolkit
+## Why this project exists
+
+A tokenised equipment note might need approved buyers, a sale that closes on a specific date, resale against payment, and principal repayment at maturity. If every issuer builds those workflows from scratch, every marketplace has to learn a different way to integrate the same kind of asset.
+
+CIP-113 gives Cardano native assets a shared framework for running ledger-enforced rules. The Cardano Foundation also documents its reference platform for registering, minting, and transferring programmable tokens. Our contribution is a single issuer workspace and reusable SDK covering the next steps too. A builder can configure a tiered USDCx offering, settle a resale for ADA in one transaction, and use checkpoints for distributions and votes. Vesting and funded redemption cover obligations that continue beyond the first sale. [CIP-113](https://cips.cardano.org/cip/CIP-0113) · [Cardano programmable tokens](https://developers.cardano.org/programmable-tokens/)
+
+The product began with Polymath Core on the Ethereum Virtual Machine (EVM). Its registry, factory, and purpose-built modules showed how issuers could compose a product around an asset. Here, Cardano’s ledger validates each operation against the instrument’s registered rules. An independent app can assemble the transaction through the same SDK. [Polymath Core](https://developers.polymath.network/polymath)
+
+## Documentation
+
+Read the [Cardano RWA Builders Toolkit on GitBook](https://cardano-toolkit.gitbook.io/cardano-hackathon/) for the project guide and [detailed architecture](https://cardano-toolkit.gitbook.io/cardano-hackathon/architecture).
+
+- [Use the workspace](docs/issuer-workspace.md) and [explore seven prospective customer pilots](docs/customer-use-cases.md)
+- [Roadmap after a hackathon win or approved funding](docs/roadmap.md)
 
 - [Protocol architecture and lifecycle](spec/issuer-toolkit.md)
 - [Architecture decisions and implementation status](spec/architecture-decisions.md)
@@ -12,7 +25,7 @@ An open-source toolkit for issuing programmable assets on Cardano. Issuers deplo
 - [Developer integration](off-chain/ISSUER-SDK.md)
 - [Apache-2.0 license](LICENSE)
 
-The project uses cardano-init, CIP-113 and IOG ContractsLibrary. The importable SDK is the transaction entry point. The browser reference screen displays the supported rule catalogue and wallet forms. Its transaction adapter and preprod deployment are pending. [cardano-init](https://github.com/input-output-hk/cardano-init) · [CIP-113](https://cips.cardano.org/cip/CIP-0113) · [IOG ContractsLibrary](https://github.com/input-output-hk/contracts-library)
+The project uses cardano-init, CIP-113 and IOG ContractsLibrary. The browser uses the MeshJS SDK and Eternl for supported Preprod transactions. Independent apps can use the same SDK builders. [cardano-init](https://github.com/input-output-hk/cardano-init) · [CIP-113](https://cips.cardano.org/cip/CIP-0113) · [IOG ContractsLibrary](https://github.com/input-output-hk/contracts-library)
 
 ## Build and test
 
@@ -27,7 +40,15 @@ With Yaci DevKit installed, `just test` also deploys the pinned CIP-113 core on 
 
 ## Reference interface
 
-Run `just -f off-chain/Justfile dev` and open [localhost:4173](http://localhost:4173). The interface displays instrument forms, available rules, and the request format for a transaction adapter. Wallet operations require an adapter backed by a verified deployment.
+[Open the workspace guide](docs/issuer-workspace.md) for the Preprod workflow and local chain verification steps.
+
+From the repository root, run `just -f off-chain/Justfile dev`. From `off-chain/`, run `just dev`. Keep the command running and open [localhost:4173](http://localhost:4173). Use the network selector to switch between the local devnet and [Cardano Preprod](http://localhost:4173/preprod).
+
+On Preprod, connect Eternl and use **Create instrument** to start registration. Confirm each setup step in the wallet. After registration confirms, use **Find instrument** and **Mint initial supply**. The server verifies the published Preprod core using the provider in `off-chain/.env.preprod.local`. The signing keys stay in Eternl.
+
+**Offerings** configures the sale window and USDCx price tiers. Apply the escrow eligibility proposal, fund and activate the offering, then share the public offering terms with a buyer. **Transfer assets → Settle a sale** starts from the buyer wallet. The seller signs the same draft ID on the same workspace server before it expires. **Instrument servicing** exposes the module actions. Checkpoint publication requires an issuer-attested snapshot. For the redemption profile, fund its state before minting and publish its reference script before redemption.
+
+**Help** explains the issuer workflow and links to the SDK for additional operations.
 
 ## Repository layout
 

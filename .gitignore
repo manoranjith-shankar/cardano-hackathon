@@ -16,6 +16,7 @@ node_modules/
 # Environment
 .env.local
 /off-chain/.env.preprod.local
+/off-chain/.issuer-preprod/
 # Off-chain local configuration. The root .env is the shared connection seam.
 off-chain/.env
 

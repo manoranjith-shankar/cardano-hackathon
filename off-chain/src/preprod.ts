@@ -17,7 +17,7 @@ export function loadPreprodConfig(): PreprodConfig {
     settings = {};
   }
 
-  const apiKey = settings.DEMETER_API_KEY?.trim();
+  const apiKey = (process.env.DEMETER_API_KEY ?? settings.DEMETER_API_KEY)?.trim();
   if (!apiKey || !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(apiKey)) {
     return { ok: false, issue: "Set a Cardano Preprod DEMETER_API_KEY in .env.preprod.local." };
   }

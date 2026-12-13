@@ -1,6 +1,6 @@
 import {
-  deserializeAddress, deserializeDatum, mConStr0, mConStr1, mConStr2, mConStr3,
-  mint, output, pubKeyAddress, referenceInput, serializeAddressObj, spend, validity,
+  DEFAULT_PROTOCOL_PARAMETERS, deserializeAddress, deserializeDatum, mConStr0, mConStr1, mConStr2, mConStr3,
+  minCoin, mint, output, pubKeyAddress, referenceInput, serializeAddressObj, spend, validity,
   type Data, type PartEntry, type PlutusScript, type RedeemerContext, type UTxO,
 } from "@meshsdk/core";
 import {
@@ -144,10 +144,16 @@ export function attachUsdcxOfferingParts(sale: UsdcxOffering, seed: UTxO, regist
 function transition(sale: UsdcxOffering, state: UTxO, next: OfferingState, action: (index: number, tx: RedeemerContext) => Data, lovelace?: bigint): PartEntry[] {
   const deposit = BigInt(state.output.amount.find(asset => asset.unit === "lovelace")!.quantity);
   if (lovelace !== undefined && lovelace < deposit) throw new Error("Keep the current offering state ADA deposit.");
+  const datum = { type: "inline" as const, data: stateData(next) };
+  const minimum = lovelace ?? minCoin(
+    output({ label: "stoState", address: sale.stateAddress, value: { [sale.stateUnit]: 1n }, datum }),
+    DEFAULT_PROTOCOL_PARAMETERS,
+  );
   return [
     spend.plutus({ utxo: state, script: sale.script, redeemer: { data: tx => action(tx.output("stoState"), tx) } }),
-    output({ label: "stoState", address: sale.stateAddress, value: { [sale.stateUnit]: 1n, lovelace: lovelace ?? deposit },
-      datum: { type: "inline", data: stateData(next) } }),
+    output({ label: "stoState", address: sale.stateAddress,
+      value: { [sale.stateUnit]: 1n, lovelace: minimum > deposit ? minimum : deposit },
+      datum }),
   ];
 }
 

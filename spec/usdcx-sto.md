@@ -6,6 +6,8 @@ The issuer approves the offering's stake script, reserve and investors through i
 
 Each purchase spends the active offering state and its inventory UTxO. The validator calculates the exact USDCx cost across consecutive tiers and checks the purchase window and buyer's maximum cost. A buyer's cumulative investment must reach the minimum, and non-accredited investors have a cumulative USDCx cap. The buyer signs with the stake key receiving the instrument. Payment, delivery, remaining inventory and the new accounting state settle atomically. The CIP-113 rules still govern delivery. The treasury receipt identifies the specific state input and can satisfy only its purchase.
 
+The Preprod workspace records the signed attachment's public terms by instrument policy and transaction hash. The catalog derives each offering's state address from those terms and reads status from the state NFT output. A listing without an indexed state output is pending. The saved terms let either wallet reconstruct the same address for quotes and purchases.
+
 Prices use the smallest units of USDCx per smallest unit of the issuer's asset. One USDCx is represented by 1,000,000 units. This offering accepts a single configured stablecoin and performs no oracle conversion. State supports up to 16 tiers and 64 distinct buyers. Deployers budget enough ADA for the state datum and provide fee funding and collateral separately. The shared state serializes purchases. Clients refresh both state and inventory before submitting again.
 
 ## Create and run an offering
@@ -17,11 +19,15 @@ Prices use the smallest units of USDCx per smallest unit of the issuer's asset. 
 5. **Sell.** Fetch the offering NFT, escrow UTxO, registry node and active Settings. Call `buyUsdcxOfferingParts` with the buyer's stake key, quantity and maximum USDCx cost. The buyer funds fees and min-ADA and signs with the payment and beneficiary stake keys. For example, 12 units across a 10-unit tier at 1 USDCx and a 10-unit tier at 2 USDCx cost 14 USDCx.
 6. **Manage and close.** Use `manageUsdcxOfferingParts` to pause, resume or change accreditation. Once sold out or after the deadline, use `finalizeUsdcxOfferingParts` to close and return unsold tokens to the reserve. The same function can recover later deposits sent to a finalized sale. Keep the escrow and reserve eligible until recovery is complete.
 
-The state output preserves its ADA deposit across transitions. Set `lovelace` at attachment or `stateLovelace` on purchases and finalization to fund larger datums. The current SDK builds the full workflow. Browser transaction wiring and a public-testnet run are pending.
+The state output preserves its ADA deposit across transitions. Set `lovelace` at attachment or `stateLovelace` on purchases and finalization to fund larger datums. The Preprod workspace composes attachment with a proposal for escrow and reserve eligibility. Apply that proposal, fund the full tier capacity from one programmable holding, and activate the sale. Share the saved offering terms to let a buyer derive and verify the same live state. A submitted transaction hash still needs confirmation.
+
+In the workspace UI, **Update accreditation** replaces the full on-chain accredited stake-key list (up to 64 buyers, accepted as 56-character hex stake key hashes or Preprod base addresses). Accreditation only exempts listed buyers from `investorLimit`; non-accredited buyers can still buy up to `investorLimit`, and every buyer still needs CIP-113 Holder eligibility in Settings plus the minimum investment.
 
 ## Asset identity
 
-Both production profile constants are checked against the fingerprints published by Circle. The Yaci test uses a local payment policy with the same asset name and precision. [Circle USDCx announcement](https://www.circle.com/blog/usdcx-on-cardano-now-available-via-circle-xreserve)
+Preprod workspace offerings default to Circle's Preprod `USDCx` asset (`31dde3db98ad05feb688d4dbb146b3b6054e1246cbcef98c79b0bf66.5553444378`, 6 decimals). For a test offering, the issuer can supply a custom payment policy ID with asset name hex `5553444378` and use the same six-decimal convention. The payment policy is fixed at creation and travels with the public offering terms. Use a fresh offering seed to create an offering with a different policy. The Yaci test uses a local payment policy with the same asset name and precision. [Circle USDCx announcement](https://www.circle.com/blog/usdcx-on-cardano-now-available-via-circle-xreserve)
+
+In the Preprod workspace, **Mint USDCx** sends 100 test USDCx to the connected Eternl wallet after it signs. The wallet pays fees and the output's minimum ADA in test ADA. The button uses a shared permissionless test policy so separate buyer wallets can mint the same asset. Use the policy ID shown after submission in the custom payment policy field when creating a test offering.
 
 ## Verification
 

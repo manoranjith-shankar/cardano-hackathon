@@ -1,8 +1,8 @@
-# Cardano Issuer Toolkit
+# Cardano RWA builders toolkit MVP v0.01 protocol specification
 
-**Status.** The v1 validators and MeshJS transaction builders are implemented. The browser screen is a reference for the SDK operations. Browser transaction submission and a preprod deployment are pending.
+**Status.** The Preprod browser adapter verifies the shared CIP-113 core and prepares transactions for Eternl. It supports instrument registration, initial minting, eligibility proposals and application, holder transfers, and buyer-first settlement. Settlement drafts collect both witnesses over one body on the same workspace server before submission.
 
-Build an open-source issuer toolkit that carries forward a modular security-token architecture. A versioned factory creates an issuer-owned instrument, a registry makes it discoverable, and modules enforce its rules. An independent marketplace uses the same public interfaces as the reference application.
+The toolkit uses CIP-113 to give real-world asset builders a reusable issuance and servicing lifecycle. A versioned factory creates an issuer-owned instrument, a registry makes its policy and rules discoverable, and modules enforce conditions on transactions. An independent marketplace can use the same public interfaces as the reference app. [GitBook architecture and trust boundaries](https://cardano-toolkit.gitbook.io/cardano-hackathon/architecture)
 
 ## 1. What carries over
 
@@ -14,9 +14,11 @@ Build an open-source issuer toolkit that carries forward a modular security-toke
 | `ModuleRegistry` and module factories | A versioned, public catalogue of module interfaces, parameters, proof formats and builders. The factory attaches an explicit module composition to the instrument at registration. |
 | `GeneralTransferManager` | An eligibility module invoked by the instrument’s on-chain transfer logic. An optional instrument-wide transfer start time illustrates composing a second rule. |
 | `GeneralPermissionManager` and `DataStore` | Issuer configuration in an authenticated UTxO, using adapted IOG ContractsLibrary Settings. Permission checks are specific to the instrument and action. Holder balances and documents have separate representations. |
-| STO, checkpoint, dividend, voting, vesting and redemption modules | Integration points for instrument-specific contracts and SDK adapters. The first release proves issuance and secondary transfer. Servicing and financing are separate module families with their own funding and accounting rules. |
+| STO, checkpoint, dividend, voting, vesting and redemption modules | Instrument-specific contracts and SDK builders for [the tiered USDCx offering](usdcx-sto.md) and [servicing workflows](instrument-servicing.md). Each module has its own funding and accounting rules. |
 
 ## 2. System boundaries and authority
+
+The browser adapter runs on localhost. It verifies wallet inputs against Preprod, prepares one unsigned transaction per step, and checks the wallet's witnesses before submitting the original transaction. The submission response returns the transaction hash for confirmation tracking. Instrument setup can prepare wallet outputs, register the rule credentials, launch Settings, and then register the instrument in the CIP-113 registry (referencing the live protocol parameters, issuance template, and live Settings UTxO while keeping the issuance seed reserved). Each step requires approval in Eternl. The adapter preserves public setup state so issuance can resolve the original seed and instrument terms.
 
 - **Toolkit maintainer** publishes source, tagged factory versions, rule modules, SDK and compatibility documentation. A newly deployed issuer instance grants the maintainer no issuer authority by default.
 - **Issuer** creates the instrument and chooses its supply, module composition, issuance credential and Settings roles at deployment. The demo uses key credentials. Role rotation, multisig and delegated script credentials are extensions.
@@ -28,7 +30,7 @@ Build an open-source issuer toolkit that carries forward a modular security-toke
 
 ### Issuance factory and discovery
 
-The factory is a reproducible deployment workflow rather than an EVM constructor call from a central registry. It creates instrument Settings and derives the rule and issuance scripts in dependency order, resolves their hashes, and registers the policy and action credentials in the selected CIP-113 core. The first release uses an independently reserved, one-shot issuance input so initial issuance can occur only once. The configured minting authorization and fixed issuance quantity are checked on-chain. Payment for a primary offering is a separate future module.
+The factory creates instrument Settings, derives the rule and issuance scripts in dependency order, resolves their hashes, and registers the policy and action credentials in the selected CIP-113 core. It uses an independently reserved, one-shot issuance input so initial issuance can occur only once. The ledger checks the configured minting authorization and fixed issuance quantity. An issuer can attach a [tiered USDCx offering](usdcx-sto.md) to sell pre-issued units from escrow.
 
 The **CIP-113 registry entry** is authoritative for which scripts govern the instrument. The SDK emits a portable **instrument descriptor** with network and core deployment, policy ID, asset name, factory and module versions, parameters needed to reconstruct the expected script hashes, the Settings NFT and address, and pointers for terms documents. A directory can index descriptors. Integrators verify a descriptor against the registry and expected parameterized scripts, then check the terms document against its issuer-authorized hash in current Settings. A ticker is display metadata. The policy ID and asset name identify the asset on that network.
 
@@ -55,7 +57,7 @@ For v1 changes of ownership, check the eligible holders in the relevant inputs a
 | Transfer | Holder-owned CIP-113 inputs, registry and Settings references, required witnesses, recipient holdings outputs | Ledger accepts the ownership change only when the registered rules pass. |
 | Settle a reference sale | Same transfer inputs and checks, plus buyer’s payment inputs and both parties’ signatures over the same transaction | Payment to the seller, assets to the buyer, and any unsold token change to the seller’s programmable holding in one transaction. A stale asset or config reference requires rebuilding and collecting fresh signatures. |
 
-The reference marketplace can use a private quote for its first implementation. Quotes, order discovery, price negotiation and marketplace fees belong to the application. The issuer’s transfer rules also apply to transfers constructed by other tools. The toolkit interface should let another developer build a different marketplace without depending on the reference app’s server or UI.
+An independent marketplace can negotiate a private quote and use the SDK to settle it. Quotes, order discovery, price negotiation and marketplace fees belong to the integrating application. The issuer’s transfer rules also apply to transfers constructed by other tools. The toolkit interface lets another developer build a marketplace without depending on the workspace’s server or UI.
 
 ## 5. Deliverables and validation
 

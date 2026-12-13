@@ -1,4 +1,5 @@
-# Issuer SDK integration
+# Integrate the Cardano RWA builders toolkit MVP v0.01
+
 
 The `cardano-hackathon-off-chain` package exports transaction parts for MeshJS. The chain supplies state and wallet signatures. The consumer supplies a compatible `CoreDeployment`, fresh UTxOs, and a `TxBuilder` configured for the matching network.
 

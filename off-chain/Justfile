@@ -1,18 +1,42 @@
 # Off-chain component (MeshJS)
 
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+npm := if os() == "windows" { "npm.cmd" } else { "npm" }
+
+[unix]
 _install:
     @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
 
+[windows]
+_install:
+    @$installed = Get-Item -LiteralPath 'node_modules/.package-lock.json' -Force -ErrorAction SilentlyContinue; \
+    if (!$installed -or (Get-Item -LiteralPath 'package.json','package-lock.json' | Where-Object { $_.LastWriteTimeUtc -gt $installed.LastWriteTimeUtc })) { \
+        npm.cmd install --no-fund --no-audit --loglevel=error; \
+        exit $LASTEXITCODE \
+    }
+
 # Build the importable library into dist/ (JS + type declarations).
 build: _install
-    @npm run --silent build
+    @{{npm}} run --silent build
 
 test: _install
-    @npm run --silent test
+    @{{npm}} run --silent test
 
 # Serve the reference interface on localhost.
 dev: _install
-    npm run ui
+    {{npm}} run ui
 
+[unix]
 clean:
     @rm -rf node_modules dist
+
+[windows]
+clean:
+    @foreach ($name in 'node_modules','dist') { \
+        $item = Get-Item -LiteralPath (Join-Path $PWD.Path $name) -Force -ErrorAction SilentlyContinue; \
+        if (!$item) { continue }; \
+        if (!$item.PSIsContainer -or $item.LinkType -or $item.Parent.FullName -ne $PWD.Path) { \
+            throw "Unexpected cleanup target: $($item.FullName)" \
+        }; \
+        Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop \
+    }

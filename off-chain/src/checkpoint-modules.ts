@@ -51,7 +51,7 @@ export function fundDistributionParts(distribution: Distribution, p: Funding): P
   checkSeed(terms.seed, p.seed);
   if (p.window.until > terms.deadline) throw new Error("Fund the distribution before its deadline.");
   const funding = terms.paymentUnit === "lovelace" ? { lovelace: (p.lovelace ?? 3_000_000n) + terms.gross }
-    : { lovelace: p.lovelace, assets: { [terms.paymentUnit]: terms.gross } };
+    : { lovelace: p.lovelace ?? 3_000_000n, assets: { [terms.paymentUnit]: terms.gross } };
   return [...keyParts(checkpoint.authority.administrator), ...initModuleParts({ module: distribution, seed: p.seed, ...funding,
     datum: dividendData({ remaining: terms.gross, claimed: [], closed: false }),
     redeemer: tx => mConStr0([tx.output("serviceState"), tx.referenceInput(checkpoint.utxo)]) }),

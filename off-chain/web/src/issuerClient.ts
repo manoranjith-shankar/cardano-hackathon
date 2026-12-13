@@ -7,10 +7,19 @@ import type {
   IssuerConfigResponse,
   IssuerSubmitRequest,
   IssuerSubmitResponse,
+  OwnedInstrument,
   SigningMode,
 } from "./issuerProtocol";
 
 export type ExecutionStage = "reading_wallet" | "building" | "signing" | "submitting";
+
+export const workspaceNetwork = typeof window === "undefined"
+  ? undefined
+  : /^\/(local|preprod)(?=\/|$)/.exec(window.location.pathname)?.[1];
+
+export function issuerApiPath(path: string): string {
+  return workspaceNetwork ? `/${workspaceNetwork}/api/${path}` : `/api/${path}`;
+}
 
 export class IssuerTransportError extends Error {
   constructor(
@@ -70,14 +79,15 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function buildConfigUrl(query?: InspectInstrumentQuery): string {
-  if (!query) return "/api/issuer/config";
+  const url = issuerApiPath("issuer/config");
+  if (!query) return url;
   const params = new URLSearchParams();
   if (query.policyId?.trim()) params.set("policyId", query.policyId.trim());
   if (query.assetName?.trim()) params.set("assetName", query.assetName.trim());
   if (query.settingsNft?.trim()) params.set("settingsNft", query.settingsNft.trim());
   if (query.instrumentId?.trim()) params.set("instrumentId", query.instrumentId.trim());
   const qs = params.toString();
-  return qs ? `/api/issuer/config?${qs}` : "/api/issuer/config";
+  return qs ? `${url}?${qs}` : url;
 }
 
 export async function fetchIssuerConfig(
@@ -91,8 +101,26 @@ export async function fetchIssuerConfig(
   });
 }
 
+export async function fetchOwnedInstruments(
+  wallet: Cip30WalletApi,
+  includeSeed: boolean,
+  signal?: AbortSignal,
+): Promise<{ instruments: OwnedInstrument[]; demo: { address: string; paymentKeyHash: string; stakeKeyHash?: string; seed?: string } }> {
+  const [networkId, changeAddress, utxos] = await Promise.all([
+    checkTestnet(wallet),
+    wallet.getChangeAddress(),
+    includeSeed ? wallet.getUtxos().catch(() => null) : null,
+  ]);
+  return fetchJson(issuerApiPath("issuer/instruments/owned"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ networkId, changeAddress, utxos: utxos?.slice(0, 100) }),
+    signal,
+  });
+}
+
 export async function buildIssuerTx(payload: IssuerBuildRequest): Promise<IssuerBuildResponse> {
-  return fetchJson<IssuerBuildResponse>("/api/issuer/build", {
+  return fetchJson<IssuerBuildResponse>(issuerApiPath("issuer/build"), {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(payload),
@@ -100,7 +128,7 @@ export async function buildIssuerTx(payload: IssuerBuildRequest): Promise<Issuer
 }
 
 export async function submitIssuerTx(payload: IssuerSubmitRequest): Promise<IssuerSubmitResponse> {
-  return fetchJson<IssuerSubmitResponse>("/api/issuer/submit", {
+  return fetchJson<IssuerSubmitResponse>(issuerApiPath("issuer/submit"), {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(payload),
@@ -112,12 +140,44 @@ export interface ExecuteIssuerTxOptions {
     | Omit<Extract<IssuerBuildRequest, { operation: "create_issuer" }>, "signingMode" | "wallet">
     | Omit<Extract<IssuerBuildRequest, { operation: "issue_tokens" }>, "signingMode" | "wallet">
     | Omit<Extract<IssuerBuildRequest, { operation: "update_eligibility" }>, "signingMode" | "wallet">
-    | Omit<Extract<IssuerBuildRequest, { operation: "transfer_settle" }>, "signingMode" | "wallet">;
+    | Omit<Extract<IssuerBuildRequest, { operation: "transfer_settle" }>, "signingMode" | "wallet">
+    | Omit<Extract<IssuerBuildRequest, { operation: "offering" | "servicing" | "mint_test_usdcx" }>, "signingMode" | "wallet">;
   signingMode: SigningMode;
   wallet?: Cip30WalletApi;
   signerRole?: string;
   additionalWitnesses?: string[];
+  settlementDraftId?: string;
   onStage?: (stage: ExecutionStage) => void;
+}
+
+export function fetchOfferingQuote(params: Record<string, unknown>) {
+  return fetchJson<{ status: string; sold: string; available: string; cost: string }>(
+    issuerApiPath("issuer/offering/quote"),
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(params) },
+  );
+}
+
+export interface AvailableOffering {
+  policyId: string;
+  txHash: string;
+  status: string;
+  terms: {
+    seed: { txHash: string; outputIndex: number };
+    paymentPolicyId?: string;
+    administrator: string;
+    reserve: string;
+    treasury: string;
+    startsAt: number;
+    endsAt: number;
+    tiers: { capacity: string; price: string }[];
+    minimum: string;
+    investorLimit: string;
+  };
+}
+
+export function fetchOfferings(policyId: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ policyId });
+  return fetchJson<{ offerings: AvailableOffering[] }>(`${issuerApiPath("issuer/offerings")}?${query}`, { signal });
 }
 
 export interface ExecuteIssuerTxResult {
@@ -126,15 +186,15 @@ export interface ExecuteIssuerTxResult {
 }
 
 export async function executeIssuerTx(options: ExecuteIssuerTxOptions): Promise<ExecuteIssuerTxResult> {
-  const { buildRequest, signingMode, wallet, signerRole, additionalWitnesses, onStage } = options;
+  const { buildRequest, signingMode, wallet, signerRole, additionalWitnesses, settlementDraftId, onStage } = options;
 
   if (signingMode === "eternl") {
     if (!wallet) {
       throw new Error("Connect Eternl before building and signing an issuer transaction.");
     }
     onStage?.("reading_wallet");
-    const payer = await readEternl(wallet);
-    if (payer.utxos.length === 0) {
+    const payer = settlementDraftId ? undefined : await readEternl(wallet);
+    if (payer && payer.utxos.length === 0) {
       throw new Error("Your connected Eternl wallet has no spendable testnet UTxOs.");
     }
 
@@ -144,7 +204,9 @@ export async function executeIssuerTx(options: ExecuteIssuerTxOptions): Promise<
       signingMode: "eternl",
       wallet: payer,
     } as IssuerBuildRequest;
-    const built = await buildIssuerTx(fullBuildRequest);
+    const built = settlementDraftId
+      ? await fetchJson<IssuerBuildResponse>(issuerApiPath(`issuer/draft/${encodeURIComponent(settlementDraftId)}`))
+      : await buildIssuerTx(fullBuildRequest);
     if (!built.draftId || !built.unsignedTx) {
       throw new IssuerTransportError("Build response is missing draftId or unsignedTx.");
     }

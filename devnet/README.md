@@ -42,7 +42,7 @@ directly for compatible on-chain CIP-113 core deployment on Yaci DevKit 0.12:
 - [`cip113/devnet.ts`](cip113/devnet.ts) — `makeProvider` (with live `epochs/latest/parameters` cost model loading for PV11/Yaci 0.12 and HTTP 200/202 `submitTx` handling), `OfflineEvaluatorScalus` evaluator, slot-config derivation, and `fundedAccount` helpers.
 - [`cip113/bootstrap.ts`](cip113/bootstrap.ts) — standalone deployer writing `CIP113_DEPLOYMENT_PATH` (default `.cip113-deployment.json`).
 
-## Issuer Toolkit E2E Coordination
+## Test the Cardano RWA builders toolkit MVP v0.01
 
 The devnet harness targets `../off-chain/src/issuer.integration.test.ts` for
 end-to-end verification against live Yaci + CIP-113 core:
