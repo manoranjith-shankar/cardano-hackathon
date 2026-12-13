@@ -14,6 +14,10 @@ The product began with Polymath Core on the Ethereum Virtual Machine (EVM). Its 
 Deployed FE: https://cardano-hackathon-theta.vercel.app/preprod <br />
 Demonstration: https://drive.google.com/drive/folders/1jyDPkdvFhzyfXbjdmzgXjyna8f9_0L4N?usp=sharing
 
+### Token Offering Lifecycle
+
+Follow every step of the demo to understand how the product works end to end, from registering and issuing an instrument through opening an offering, buying units, publishing a checkpoint, claiming a distribution, and recovering unsold units. [Token Offering Lifecycle demo on GitBook](https://cardano-toolkit.gitbook.io/cardano-hackathon/demo)
+
 ## Documentation
 
 Read the [Cardano RWA Builders Toolkit on GitBook](https://cardano-toolkit.gitbook.io/cardano-hackathon/) for the project guide and [detailed architecture](https://cardano-toolkit.gitbook.io/cardano-hackathon/architecture).
