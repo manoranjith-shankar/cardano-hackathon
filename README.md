@@ -40,11 +40,34 @@ With Yaci DevKit installed, `just test` also deploys the pinned CIP-113 core on 
 
 ## Reference interface
 
-[Open the workspace guide](docs/issuer-workspace.md) for the Preprod workflow and local chain verification steps.
+[Open the workspace guide](docs/issuer-workspace.md) for detailed demo and local devnet steps.
 
-From the repository root, run `just -f off-chain/Justfile dev`. From `off-chain/`, run `just dev`. Keep the command running and open [localhost:4173](http://localhost:4173). Use the network selector to switch between the local devnet and [Cardano Preprod](http://localhost:4173/preprod).
+### Run against Cardano Preprod
 
-On Preprod, connect Eternl and use **Create instrument** to start registration. Confirm each setup step in the wallet. After registration confirms, use **Find instrument** and **Mint initial supply**. The server verifies the published Preprod core using the provider in `off-chain/.env.preprod.local`. The signing keys stay in Eternl.
+1. In the [Demeter console](https://console.demeter.run), create a **Blockfrost port for Cardano Preprod**. Copy its API key. The workspace uses that key to construct the Demeter provider URL, so paste the key itself.
+2. From the repository root, copy the [Preprod environment example](off-chain/.env.preprod.example).
+
+   ```sh
+   cp off-chain/.env.preprod.example off-chain/.env.preprod.local
+   ```
+
+   Open `off-chain/.env.preprod.local` and enter the key after `DEMETER_API_KEY=`. Git ignores this file. A `DEMETER_API_KEY` set in the server process environment takes precedence.
+3. Build the validator blueprint and start the workspace from the repository root.
+
+   ```sh
+   just -f on-chain/Justfile build
+   just -f off-chain/Justfile dev
+   ```
+
+4. Open [localhost:4173/preprod](http://localhost:4173/preprod). Connect an Eternl browser wallet on **Cardano Preprod** with spendable test ADA. Use **Create instrument** and approve each step in Eternl. After registration confirms, use **Find instrument** and **Mint initial supply**. Signing keys stay in Eternl.
+
+For a hosted Preprod deployment, set the same `DEMETER_API_KEY` in the transaction server's environment. On Vercel, connect a private Blob store for issuer records and settlement drafts. Include the generated blueprint when building the backend.
+
+### Run against the local devnet
+
+Start Yaci with `just -f devnet/Justfile dev` and start the workspace with `just -f off-chain/Justfile dev` in a second terminal. Open [localhost:4173](http://localhost:4173) and select **Local**.
+
+### Use the workspace
 
 **Offerings** configures the sale window and USDCx price tiers. Apply the escrow eligibility proposal, fund and activate the offering, then share the public offering terms with a buyer. **Transfer assets → Settle a sale** starts from the buyer wallet. The seller signs the same draft ID on the same workspace server before it expires. **Instrument servicing** exposes the module actions. Checkpoint publication requires an issuer-attested snapshot. For the redemption profile, fund its state before minting and publish its reference script before redemption.
 
