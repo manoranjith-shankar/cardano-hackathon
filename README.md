@@ -10,6 +10,10 @@ CIP-113 gives Cardano native assets a shared framework for running ledger-enforc
 
 The product began with Polymath Core on the Ethereum Virtual Machine (EVM). Its registry, factory, and purpose-built modules showed how issuers could compose a product around an asset. Here, Cardano’s ledger validates each operation against the instrument’s registered rules. An independent app can assemble the transaction through the same SDK. [Polymath Core](https://developers.polymath.network/polymath)
 
+# Links
+Deployed FE: https://cardano-hackathon-theta.vercel.app/preprod <br />
+Demonstration: https://drive.google.com/drive/folders/1jyDPkdvFhzyfXbjdmzgXjyna8f9_0L4N?usp=sharing
+
 ## Documentation
 
 Read the [Cardano RWA Builders Toolkit on GitBook](https://cardano-toolkit.gitbook.io/cardano-hackathon/) for the project guide and [detailed architecture](https://cardano-toolkit.gitbook.io/cardano-hackathon/architecture).
