@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "81efb689-fca1-4a30-a91d-9ec0431d3b92",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "G:\\GIT_REPOS\\cardano-hackathon\\.archify\\architecture-issuer-workspace-20261213-053017\\candidate.json",
+  "output": "G:\\GIT_REPOS\\cardano-hackathon\\.archify\\architecture-issuer-workspace-20261213-053017\\issuer-workspace.html",
+  "specification": {
+    "sha256": "461a014d077faa59f23346b420763b6c98ee0f03f3288291a2713c09a57fbc30",
+    "bytes": 5556
+  },
+  "artifact": {
+    "sha256": "561a25d8c0ba0eb1767b62e9bb7ef9bbf10b798fa4886f8e9a458c6afd014e08",
+    "bytes": 941674
+  }
+}

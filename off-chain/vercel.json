@@ -1,0 +1,11 @@
+{
+  "functions": { "api/workspace.ts": { "maxDuration": 60 } },
+  "rewrites": [
+    { "source": "/preprod/api/:path*", "destination": "/api/workspace?workspacePath=:path*" },
+    { "source": "/preprod/:path*", "destination": "/index.html" }
+  ],
+  "redirects": [
+    { "source": "/", "destination": "/preprod", "permanent": false },
+    { "source": "/local/:path*", "destination": "/preprod", "permanent": false }
+  ]
+}

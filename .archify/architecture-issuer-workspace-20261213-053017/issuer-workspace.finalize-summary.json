@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "G:\\GIT_REPOS\\cardano-hackathon\\.archify\\architecture-issuer-workspace-20261213-053017\\candidate.json",
+    "sha256": "461a014d077faa59f23346b420763b6c98ee0f03f3288291a2713c09a57fbc30",
+    "bytes": 5556
+  },
+  "artifact": {
+    "path": "G:\\GIT_REPOS\\cardano-hackathon\\.archify\\architecture-issuer-workspace-20261213-053017\\issuer-workspace.html",
+    "sha256": "561a25d8c0ba0eb1767b62e9bb7ef9bbf10b798fa4886f8e9a458c6afd014e08",
+    "bytes": 941674
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "G:\\GIT_REPOS\\cardano-hackathon\\.archify\\architecture-issuer-workspace-20261213-053017\\issuer-workspace.finalize.json",
+    "summaryReceipt": "G:\\GIT_REPOS\\cardano-hackathon\\.archify\\architecture-issuer-workspace-20261213-053017\\issuer-workspace.finalize-summary.json",
+    "browserCheckReceipt": "G:\\GIT_REPOS\\cardano-hackathon\\.archify\\architecture-issuer-workspace-20261213-053017\\issuer-workspace.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-12T07:10:59.034Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3283,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

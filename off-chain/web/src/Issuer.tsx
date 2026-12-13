@@ -1822,34 +1822,34 @@ export default function Issuer() {
         <header className="workspace-top">
           <div className="workspace-top-inner shell">
             <div className="workspace-wallet-controls">
-            {selectedNetwork === "preprod" && (
-              <button type="button" className="copy" disabled={txSubmitDisabled("mint_test_usdcx") || !eternl}
-                title={!capabilities.mint_test_usdcx.enabled ? capabilities.mint_test_usdcx.reason : !eternl ? "Connect Eternl to mint test USDCx" : undefined}
-                onClick={() => void runTransaction("mint_test_usdcx", { operation: "mint_test_usdcx", params: {} })}
-              >
-                Mint USDCx
-              </button>
-            )}
-            {eternl || (testWalletSelected && config?.serverWalletAvailable) ? (
-              <details className="wallet-menu">
-                <summary>{eternl ? "Eternl connected" : "Test wallet connected"}</summary>
-                <div className="wallet-menu-content">
-                  {eternl && eternlAddress && (
-                    <p>Change address <code title={eternlAddress}>{shortenHex(eternlAddress, 10, 6)}</code></p>
-                  )}
-                  {eternl && selectedNetwork === "preprod" && <p>Confirm Preprod in Eternl before signing.</p>}
-                  <button type="button" className="copy" disabled={pendingOp !== undefined} onClick={disconnect}>
-                    Disconnect wallet
-                  </button>
-                </div>
-              </details>
-            ) : (
-              <button type="button" className="copy connect-wallet" disabled={connectingWallet || pendingOp !== undefined}
-                onClick={() => void connect()}
-              >
-                {connectingWallet ? "Connecting…" : "Connect Eternl"}
-              </button>
-            )}
+              {selectedNetwork === "preprod" && (
+                <button type="button" className="copy" disabled={txSubmitDisabled("mint_test_usdcx") || !eternl}
+                  title={!capabilities.mint_test_usdcx.enabled ? capabilities.mint_test_usdcx.reason : !eternl ? "Connect Eternl to mint test USDCx" : undefined}
+                  onClick={() => void runTransaction("mint_test_usdcx", { operation: "mint_test_usdcx", params: {} })}
+                >
+                  Mint USDCx
+                </button>
+              )}
+              {eternl || (testWalletSelected && config?.serverWalletAvailable) ? (
+                <details className="wallet-menu">
+                  <summary>{eternl ? "Eternl connected" : "Test wallet connected"}</summary>
+                  <div className="wallet-menu-content">
+                    {eternl && eternlAddress && (
+                      <p>Change address <code title={eternlAddress}>{shortenHex(eternlAddress, 10, 6)}</code></p>
+                    )}
+                    {eternl && selectedNetwork === "preprod" && <p>Confirm Preprod in Eternl before signing.</p>}
+                    <button type="button" className="copy" disabled={pendingOp !== undefined} onClick={disconnect}>
+                      Disconnect wallet
+                    </button>
+                  </div>
+                </details>
+              ) : (
+                <button type="button" className="copy connect-wallet" disabled={connectingWallet || pendingOp !== undefined}
+                  onClick={() => void connect()}
+                >
+                  {connectingWallet ? "Connecting…" : "Connect Eternl"}
+                </button>
+              )}
             </div>
             <div className="network-picker">
               <label htmlFor="workspace-network">Network</label>
